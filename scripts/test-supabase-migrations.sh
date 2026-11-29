@@ -94,9 +94,6 @@ while IFS= read -r migration; do
     0033_fiskalo_basic_complete_atk_item_categories.sql)
       run_test "0033_fiskalo_basic_complete_atk_item_categories.sql"
       ;;
-    0036_fiskalo_basic_revoke_legacy_client_fiscal_writers.sql)
-      run_test "0036_fiskalo_basic_revoke_legacy_client_fiscal_writers.sql"
-      ;;
     20261117113528_fiskalo_server_atk_corrections_20261117.sql)
       run_test "20261117113528_fiskalo_server_atk_corrections_20261117.sql"
       run_test "20261117110216_fiskalo_prevent_duplicate_full_atk_returns.sql"
@@ -109,6 +106,10 @@ while IFS= read -r migration; do
       ;;
   esac
 done < <(find "$ROOT_DIR/supabase/migrations" -maxdepth 1 -type f -name '*.sql' -print | sort)
+
+# Run the final fiscal-writer privilege contract after every migration. This
+# remains valid when later timestamped security migrations are added.
+run_test "0036_fiskalo_basic_revoke_legacy_client_fiscal_writers.sql"
 
 echo "Bootstrapping disposable Full-schema ATK category fixture"
 "${PSQL[@]}" --file "$ROOT_DIR/supabase/full-tests/bootstrap_atk_category_constraints.sql"
