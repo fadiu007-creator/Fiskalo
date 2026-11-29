@@ -1,4 +1,4 @@
--- Run after all Basic migrations through 0036 in a disposable Supabase database.
+-- Run after all migrations in a disposable Supabase database.
 -- Legacy client-callable acceptance writers must be inert. Current receipt and
 -- correction persistence stays behind service-role-only server RPCs.
 begin;

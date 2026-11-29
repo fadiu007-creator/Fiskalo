@@ -109,7 +109,7 @@ done < <(find "$ROOT_DIR/supabase/migrations" -maxdepth 1 -type f -name '*.sql' 
 
 # Run the final fiscal-writer privilege contract after every migration. This
 # remains valid when later timestamped security migrations are added.
-run_test "0036_fiskalo_basic_revoke_legacy_client_fiscal_writers.sql"
+run_test "20261129090000_fiskalo_basic_revoke_legacy_client_fiscal_writers.sql"
 
 echo "Bootstrapping disposable Full-schema ATK category fixture"
 "${PSQL[@]}" --file "$ROOT_DIR/supabase/full-tests/bootstrap_atk_category_constraints.sql"
