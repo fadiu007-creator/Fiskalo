@@ -31,7 +31,7 @@ function toScaledDecimal(value: number | string, scale: number, field: string): 
   }
 
   const source = String(value).trim();
-  const match = /^(\\d+)(?:\\.(\\d+))?$/.exec(source);
+  const match = /^(\d+)(?:\.(\d+))?$/.exec(source);
   if (!match) throw new TypeError(`${field} must be a non-negative decimal value.`);
 
   const fraction = match[2] ?? "";
