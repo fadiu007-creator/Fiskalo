@@ -1,0 +1,81 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { calculateBasicCartTotals } from "../src/lib/atk/basic-cart-money.ts";
+
+test("matches PostgreSQL half-cent rounding for a four-decimal unit price", () => {
+  assert.deepEqual(calculateBasicCartTotals([
+    { unitPrice: "1.0050", quantity: "1.000", vatRate: 18 },
+  ]), {
+    valid: true,
+    subtotalCents: 101,
+    vatCents: 18,
+    totalCents: 119,
+    error: null,
+  });
+});
+
+test("rounds fractional quantities exactly before calculating VAT", () => {
+  const result = calculateBasicCartTotals([
+    { unitPrice: "0.3333", quantity: "1.500", vatRate: 8 },
+  ]);
+  assert.equal(result.valid, true);
+  if (result.valid) {
+    assert.equal(result.subtotalCents, 50);
+    assert.equal(result.vatCents, 4);
+    assert.equal(result.totalCents, 54);
+  }
+});
+
+test("rounds each product line before summing, matching the database checkout RPC", () => {
+  const result = calculateBasicCartTotals([
+    { unitPrice: "0.0050", quantity: "1.000", vatRate: 18 },
+    { unitPrice: "0.0050", quantity: "1.000", vatRate: 18 },
+  ]);
+  assert.equal(result.valid, true);
+  if (result.valid) {
+    assert.equal(result.subtotalCents, 2);
+    assert.equal(result.vatCents, 0);
+    assert.equal(result.totalCents, 2);
+  }
+});
+
+test("supports all ATK VAT rates and preserves exempt versus zero-rate numeric parity", () => {
+  for (const vatRate of [0, 8, 18]) {
+    const result = calculateBasicCartTotals([
+      { unitPrice: "10.0000", quantity: "1.000", vatRate },
+    ]);
+    assert.equal(result.valid, true);
+    if (result.valid) {
+      assert.equal(result.subtotalCents, 1000);
+      assert.equal(result.vatCents, vatRate * 10);
+      assert.equal(result.totalCents, 1000 + vatRate * 10);
+    }
+  }
+});
+
+test("rejects precision the Basic database columns cannot store", () => {
+  assert.equal(calculateBasicCartTotals([
+    { unitPrice: "1.00001", quantity: "1.000", vatRate: 18 },
+  ]).valid, false);
+  assert.equal(calculateBasicCartTotals([
+    { unitPrice: "1.0000", quantity: "1.0001", vatRate: 18 },
+  ]).valid, false);
+});
+
+test("rejects negative, zero-quantity, invalid-rate and non-decimal values", () => {
+  for (const line of [
+    { unitPrice: "-1.00", quantity: "1.000", vatRate: 18 },
+    { unitPrice: "1.00", quantity: "0.000", vatRate: 18 },
+    { unitPrice: "1.00", quantity: "1.000", vatRate: 7 },
+    { unitPrice: "NaN", quantity: "1.000", vatRate: 18 },
+  ]) {
+    assert.equal(calculateBasicCartTotals([line]).valid, false);
+  }
+});
+
+test("rejects totals that cannot be represented safely in browser integer cents", () => {
+  const result = calculateBasicCartTotals([
+    { unitPrice: "99999999.9999", quantity: "999999999.999", vatRate: 18 },
+  ]);
+  assert.equal(result.valid, false);
+});
