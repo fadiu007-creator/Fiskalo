@@ -16,6 +16,7 @@ import { ATK_MEASUREMENT_UNITS, isAtkUnitCode, normalizeAtkUnitCode } from "@/li
 import { normalizeUniqueFiscalizationCode } from "@/lib/atk/unique-fiscalization-code";
 import { ATK_ITEM_CATEGORIES, getAtkItemCategoryLabel, isAtkItemCategoryCode } from "@/lib/atk/product-categories";
 import { buildPaymentAllocations, formatPaymentAllocations, paymentMethodLabel, toAtkPaymentType, type AdditionalPaymentMethod } from "@/lib/atk/payment-allocation";
+import { calculateBasicCartTotals } from "@/lib/atk/basic-cart-money";
 
 type Business={id:string;name:string;nui:string;vat_number:string|null};
 type AtkVerification={businessName:string;verificationCode:string;environment:"ATK TEST";productionEnabled:false};
@@ -795,9 +796,12 @@ export default function Home(){
   async function savePosUnitNumber(posUuid:string){const value=(unitNumberEdits[posUuid]??positions.find(p=>p.id===posUuid)?.unit_number??"").trim();if(!/^[0-9]{7}$/.test(value)){setMessage("Numri i njësisë ARBK duhet të ketë 7 shifra.");return;}setBusy(true);setMessage("");try{const {error}=await supabase!.from("fiskalo_basic_pos").update({unit_number:value}).eq("id",posUuid);if(error)throw error;await loadWorkspace(user!.id);setUnitNumberEdits(current=>({...current,[posUuid]:value}));setMessage("Numri i njësisë ARBK u ruajt.");}catch(e){setMessage(e instanceof Error?e.message:"Numri i njësisë nuk u ruajt.");}finally{setBusy(false);}}
   function changeCart(product:Product,delta:number){if(checkoutAttempted){setMessage("Kjo shitje ka nisur. Mos e ndrysho shportën derisa të përfundojë fiskalizimi ose reconciliimi.");return;}setCheckoutKey(crypto.randomUUID());setCart(current=>{const next={...current};const qty=(next[product.id]?.quantity??0)+delta;if(qty<=0)delete next[product.id];else next[product.id]={product,quantity:qty};return next;});}
   const cartLines=Object.values(cart);
-  const total=cartLines.reduce((sum,line)=>{const net=Math.round(line.product.price*line.quantity*100)/100;const vat=Math.round(net*line.product.vat_rate)/100;return sum+net+vat;},0);
-  const totalCents=Math.round(total*100);
-  const paymentResult=buildPaymentAllocations(totalCents,additionalPayments);
+  const cartTotals=calculateBasicCartTotals(cartLines.map(line=>({unitPrice:line.product.price,quantity:line.quantity,vatRate:line.product.vat_rate})));
+  const total=cartTotals.valid?cartTotals.totalCents/100:0;
+  const totalCents=cartTotals.valid?cartTotals.totalCents:0;
+  const paymentResult:PaymentAllocationResult=cartTotals.valid
+    ?buildPaymentAllocations(totalCents,additionalPayments)
+    :{valid:false,allocations:[],cashRemainderCents:0,error:cartTotals.error};
   const categoryOptions=useMemo(()=>Array.from(new Set(products.map(product=>product.atk_item_category_code).filter(Boolean))).sort((a,b)=>a.localeCompare(b)),[products]);
   const filteredProducts=useMemo(()=>{
     const query=productSearch.trim().toLocaleLowerCase("sq");
@@ -807,7 +811,6 @@ export default function Home(){
     );
   },[products,productSearch,selectedCategory]);
   const cartQuantity=cartLines.reduce((sum,line)=>sum+line.quantity,0);
-  const vatTotal=cartLines.reduce((sum,line)=>sum+line.product.price*line.quantity*line.product.vat_rate/100,0);
 
   useEffect(()=>{
     const syncFullscreen=()=>setIsPosFullscreen(!!document.fullscreenElement);
@@ -1209,9 +1212,9 @@ export default function Home(){
             <small className="sub">Mund të kombinosh cash, kartelë, transfer bankar/tjetër, vauçer, çek dhe kriptovalutë. Cash llogaritet automatikisht si mbetja.</small>
             {paymentResult.error&&<p className="notice" role="alert">{paymentResult.error}</p>}
           </div>
-          <div className="pos-reference-total"><span>Totali</span><strong>€{total.toFixed(2)}</strong></div>
+          <div className="pos-reference-total"><span>Totali</span><strong>€{cartTotals.valid?total.toFixed(2):"—"}</strong></div>
           {checkoutAttempted&&<p className="notice" role="alert">Pagesa ka nisur. Mos krijo porosi të re derisa kjo shitje të zgjidhet.</p>}
-          <button type="button" className="pos-reference-done" disabled={busy||!cartLines.length||!selectedPos||!paymentResult.valid} onClick={completeSale}>{busy?"Duke ruajtur…":checkoutAttempted?"Riprovo shitjen":"Përfundo porosinë"} <span>→</span></button>
+          <button type="button" className="pos-reference-done" disabled={busy||!cartLines.length||!selectedPos||!cartTotals.valid||!paymentResult.valid} onClick={completeSale}>{busy?"Duke ruajtur…":checkoutAttempted?"Riprovo shitjen":"Përfundo porosinë"} <span>→</span></button>
           {cartLines.length>0&&<button type="button" className="pos-reference-clear" disabled={checkoutAttempted} onClick={()=>{setCart({});setCheckoutKey("");setCheckoutAttempted(false);setAdditionalPayments([]);}}>Pastro porosinë</button>}
           <p className="pos-security-note">Kuponi fiskal konfirmohet vetëm pas përgjigjes së pranuar nga ATK.</p>
         </div>
