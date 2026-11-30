@@ -15,7 +15,7 @@ import { ATK_VAT_CLASSIFICATIONS, getAtkVatRate, isAtkVatCode, isValidAtkVatClas
 import { ATK_MEASUREMENT_UNITS, isAtkUnitCode, normalizeAtkUnitCode } from "@/lib/atk/product-units";
 import { normalizeUniqueFiscalizationCode } from "@/lib/atk/unique-fiscalization-code";
 import { ATK_ITEM_CATEGORIES, getAtkItemCategoryLabel, isAtkItemCategoryCode } from "@/lib/atk/product-categories";
-import { buildPaymentAllocations, formatPaymentAllocations, paymentMethodLabel, toAtkPaymentType, type AdditionalPaymentMethod } from "@/lib/atk/payment-allocation";
+import { buildPaymentAllocations, formatPaymentAllocations, paymentMethodLabel, toAtkPaymentType, type AdditionalPaymentMethod, type PaymentAllocationResult } from "@/lib/atk/payment-allocation";
 import { calculateBasicCartTotals } from "@/lib/atk/basic-cart-money";
 
 type Business={id:string;name:string;nui:string;vat_number:string|null};
