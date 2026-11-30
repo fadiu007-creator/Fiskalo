@@ -31,6 +31,7 @@ The editions use separate data models (`fiskalo_*` for Full and `fiskalo_basic_*
 
 - Owner and cashier access, business and POS setup.
 - Basic product catalogue, checkout, stock deduction and sale history.
+- Exact decimal checkout totals: per-line PostgreSQL-compatible rounding in integer cents, preventing browser floating-point half-cent drift between the displayed total, tender allocations and the sale RPC.
 - Official ATK unit, VAT and item-category dropdowns; all 53 published category rows (52 unique codes, with the duplicated PM code labels combined) and a matching database category constraint.
 - Online and local-first offline checkout using the paired Windows POS Agent.
 - Mixed-tender payments: cash, card, bank transfer, voucher, cheque and cryptocurrency, with integer-cent reconciliation and idempotent online/offline writes.
