@@ -22,7 +22,7 @@ export type BasicCartMoneyTotals =
 
 const PRICE_SCALE = 4;
 const QUANTITY_SCALE = 3;
-const PRICE_QUANTITY_TO_CENTS = 100_000n;
+const PRICE_QUANTITY_TO_CENTS = BigInt(100_000);
 const MAX_SAFE_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
 
 function toScaledDecimal(value: number | string, scale: number, field: string): bigint {
@@ -39,17 +39,17 @@ function toScaledDecimal(value: number | string, scale: number, field: string): 
     throw new RangeError(`${field} supports at most ${scale} decimal places.`);
   }
 
-  const scaleFactor = 10n ** BigInt(scale);
+  const scaleFactor = BigInt(10) ** BigInt(scale);
   const whole = BigInt(match[1]);
   const fractional = BigInt((fraction + "0".repeat(scale)).slice(0, scale) || "0");
   return whole * scaleFactor + fractional;
 }
 
 function roundPositiveRatio(numerator: bigint, denominator: bigint): bigint {
-  if (numerator < 0n || denominator <= 0n) {
+  if (numerator < BigInt(0) || denominator <= BigInt(0)) {
     throw new RangeError("Monetary rounding requires a non-negative numerator and positive denominator.");
   }
-  return (numerator + denominator / 2n) / denominator;
+  return (numerator + denominator / BigInt(2)) / denominator;
 }
 
 function toSafeNumber(value: bigint, field: string): number {
@@ -60,7 +60,7 @@ function toSafeNumber(value: bigint, field: string): number {
 function calculateLine(line: BasicCartMoneyLine): { netCents: bigint; vatCents: bigint } {
   const price = toScaledDecimal(line.unitPrice, PRICE_SCALE, "Unit price");
   const quantity = toScaledDecimal(line.quantity, QUANTITY_SCALE, "Quantity");
-  if (quantity <= 0n) throw new RangeError("Quantity must be greater than zero.");
+  if (quantity <= BigInt(0)) throw new RangeError("Quantity must be greater than zero.");
 
   const rate = Number(line.vatRate);
   if (![0, 8, 18].includes(rate)) throw new RangeError("VAT rate must be 0, 8 or 18 percent.");
@@ -70,7 +70,7 @@ function calculateLine(line: BasicCartMoneyLine): { netCents: bigint; vatCents: 
   const netCents = roundPositiveRatio(price * quantity, PRICE_QUANTITY_TO_CENTS);
   // The stored net is already cents. PostgreSQL then rounds net * VAT / 100
   // to cents, also using exact numeric arithmetic.
-  const vatCents = roundPositiveRatio(netCents * BigInt(rate), 100n);
+  const vatCents = roundPositiveRatio(netCents * BigInt(rate), BigInt(100));
   return { netCents, vatCents };
 }
 
@@ -82,8 +82,8 @@ function calculateLine(line: BasicCartMoneyLine): { netCents: bigint; vatCents: 
  */
 export function calculateBasicCartTotals(lines: readonly BasicCartMoneyLine[]): BasicCartMoneyTotals {
   try {
-    let subtotal = 0n;
-    let vat = 0n;
+    let subtotal = BigInt(0);
+    let vat = BigInt(0);
 
     for (const line of lines) {
       const amounts = calculateLine(line);
