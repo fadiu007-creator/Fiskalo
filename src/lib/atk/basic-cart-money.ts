@@ -26,6 +26,7 @@ const PRICE_QUANTITY_TO_CENTS = BigInt(100_000);
 const MAX_NUMERIC_12_SCALED = BigInt("999999999999");
 const MAX_NUMERIC_12_2_CENTS = BigInt("999999999999");
 const MAX_SAFE_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
+const SUPPORTED_VAT_RATE_SCALED = [BigInt(0), BigInt(800), BigInt(1800)];
 
 function toScaledDecimal(value: number | string, scale: number, field: string): bigint {
   if (typeof value === "number" && !Number.isFinite(value)) {
@@ -74,8 +75,11 @@ function calculateLine(line: BasicCartMoneyLine): { netCents: bigint; vatCents: 
   const quantity = toScaledDecimal(line.quantity, QUANTITY_SCALE, "Quantity");
   if (quantity <= BigInt(0)) throw new RangeError("Quantity must be greater than zero.");
 
-  const rate = Number(line.vatRate);
-  if (![0, 8, 18].includes(rate)) throw new RangeError("VAT rate must be 0, 8 or 18 percent.");
+  const vatRateScaled = toScaledDecimal(line.vatRate, 2, "VAT rate");
+  if (!SUPPORTED_VAT_RATE_SCALED.includes(vatRateScaled)) {
+    throw new RangeError("VAT rate must be 0, 8 or 18 percent.");
+  }
+  const vatRatePercent = vatRateScaled / BigInt(100);
 
   // PostgreSQL calculates round(price * quantity, 2) using exact numeric
   // arithmetic. Keep the same per-line rounding instead of IEEE-754 Math.round.
@@ -84,7 +88,7 @@ function calculateLine(line: BasicCartMoneyLine): { netCents: bigint; vatCents: 
 
   // The stored net is already cents. PostgreSQL then rounds net * VAT / 100
   // to cents, also using exact numeric arithmetic.
-  const vatCents = roundPositiveRatio(netCents * BigInt(rate), BigInt(100));
+  const vatCents = roundPositiveRatio(netCents * vatRatePercent, BigInt(100));
   assertNumeric12_2(vatCents, "Line VAT");
 
   const grossCents = netCents + vatCents;
