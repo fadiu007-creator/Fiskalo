@@ -1180,13 +1180,14 @@ export default function Home(){
         <div className="pos-reference-products-heading"><h2>{productSearch?"Rezultatet":"Produktet"}</h2><span>{filteredProducts.length} artikuj</span></div>
         {products.length===0?<div className="pos-empty"><div className="pos-empty-icon">＋</div><strong>Katalogu është bosh</strong><p>Shto produktet, sasitë në stok dhe kodet fiskale te faqja Produktet & inventari për të filluar porositë.</p></div>:filteredProducts.length===0?<div className="pos-empty"><strong>Nuk u gjet asnjë artikull</strong><p>Ndrysho kërkimin ose zgjidh një kategori tjetër.</p></div>:<div className="pos-reference-product-grid">{filteredProducts.map((product,index)=>{
           const inCart=cart[product.id]?.quantity??0;
+          const displayedTotals=calculateBasicCartTotals([{unitPrice:product.price,quantity:1,vatRate:product.vat_rate}]);
           const available=Number(product.stock)>0;
           const name=product.name.toLocaleLowerCase("sq");
           const glyph=name.includes("burger")||name.includes("hamb")? "🍔":name.includes("buk")||name.includes("sand")?"🥪":name.includes("uj")||name.includes("pije")||name.includes("drink")||name.includes("cola")?"🥤":name.includes("patat")||name.includes("fries")?"🍟":name.includes("pul")||name.includes("chicken")?"🍗":name.includes("kafe")||name.includes("coffee")?"☕":name.includes("pizza")?"🍕":name.includes("akull")||name.includes("embëls")?"🍦":["🥐","🍽️","🥗","🧁","🥙","🍞"][index%6];
           return <button type="button" key={product.id} className={`pos-reference-product${inCart?" in-cart":""}`} disabled={checkoutAttempted||!available} onClick={()=>changeCart(product,1)}>
             <span className="pos-reference-product-art" aria-hidden="true">{glyph}</span>
             <strong>{product.name}</strong>
-            <b>€{(Number(product.price)*(1+Number(product.vat_rate)/100)).toFixed(2)}</b>
+            <b>€{displayedTotals.valid?(displayedTotals.totalCents/100).toFixed(2):"—"}</b>
             {inCart>0&&<small>{inCart} në porosi</small>}
             {!available&&<em>Pa stok</em>}
           </button>;
@@ -1195,9 +1196,11 @@ export default function Home(){
       <aside className="pos-order-panel pos-reference-order">
         <div className="pos-reference-order-head"><div className="pos-reference-order-title"><h2>Porosia ime</h2><span>Për ta marrë me vete</span></div><span className="pos-reference-bag">▤</span></div>
         {cartLines.length===0?<div className="pos-reference-empty"><span>＋</span><strong>Porosia është bosh</strong><small>Zgjidh produktet për t’i shtuar këtu.</small></div>:<div className="pos-reference-cart">{cartLines.map(line=>{
+          const unitTotals=calculateBasicCartTotals([{unitPrice:line.product.price,quantity:1,vatRate:line.product.vat_rate}]);
+          const lineTotals=calculateBasicCartTotals([{unitPrice:line.product.price,quantity:line.quantity,vatRate:line.product.vat_rate}]);
           const name=line.product.name.toLocaleLowerCase("sq");
           const glyph=name.includes("burger")||name.includes("hamb")?"🍔":name.includes("patat")||name.includes("fries")?"🍟":name.includes("uj")||name.includes("pije")||name.includes("drink")?"🥤":name.includes("pul")||name.includes("chicken")?"🍗":"🍽️";
-          return <div key={line.product.id} className="pos-reference-cart-item"><span className="pos-reference-cart-art">{glyph}</span><div className="pos-reference-cart-info"><strong>{line.product.name}</strong><span>€{(Number(line.product.price)*(1+Number(line.product.vat_rate)/100)).toFixed(2)}</span><div className="pos-reference-quantity"><button type="button" aria-label={`Hiq një ${line.product.name}`} disabled={checkoutAttempted} onClick={()=>changeCart(line.product,-1)}>−</button><b>{line.quantity}</b><button type="button" aria-label={`Shto një ${line.product.name}`} disabled={checkoutAttempted||line.quantity>=Number(line.product.stock)} onClick={()=>changeCart(line.product,1)}>＋</button></div></div><strong className="pos-reference-line-total">€{(Number(line.product.price)*line.quantity*(1+Number(line.product.vat_rate)/100)).toFixed(2)}</strong></div>;
+          return <div key={line.product.id} className="pos-reference-cart-item"><span className="pos-reference-cart-art">{glyph}</span><div className="pos-reference-cart-info"><strong>{line.product.name}</strong><span>€{unitTotals.valid?(unitTotals.totalCents/100).toFixed(2):"—"}</span><div className="pos-reference-quantity"><button type="button" aria-label={`Hiq një ${line.product.name}`} disabled={checkoutAttempted} onClick={()=>changeCart(line.product,-1)}>−</button><b>{line.quantity}</b><button type="button" aria-label={`Shto një ${line.product.name}`} disabled={checkoutAttempted||line.quantity>=Number(line.product.stock)} onClick={()=>changeCart(line.product,1)}>＋</button></div></div><strong className="pos-reference-line-total">€{lineTotals.valid?(lineTotals.totalCents/100).toFixed(2):"—"}</strong></div>;
         })}</div>}
         <div className="pos-reference-order-bottom">
           <div className="pos-reference-checkout-settings"><label>POS<select value={selectedPos} disabled={checkoutAttempted} onChange={e=>{setSelectedPos(e.target.value);if(cartLines.length)setCheckoutKey(crypto.randomUUID());}}><option value="">Zgjidh POS</option>{positions.map(position=><option key={position.id} value={position.id}>{position.label}</option>)}</select></label></div>
