@@ -150,3 +150,18 @@ test("rejects totals that cannot be represented safely in browser integer cents"
   ]);
   assert.equal(result.valid, false);
 });
+
+
+test("accepts exact ATK VAT percentages and rejects excess decimal precision", () => {
+  for (const vatRate of ["0.00", "8.00", "18.00", 0, 8, 18]) {
+    assert.equal(calculateBasicCartTotals([
+      { unitPrice: "10.0000", quantity: "1.000", vatRate },
+    ]).valid, true);
+  }
+
+  for (const vatRate of ["8.001", "8.0000000000000001", "18.0001", "7.99"]) {
+    assert.equal(calculateBasicCartTotals([
+      { unitPrice: "10.0000", quantity: "1.000", vatRate },
+    ]).valid, false);
+  }
+});
