@@ -95,6 +95,55 @@ test("matches PostgreSQL two-stage rounding for multi-quantity line displays", (
   }
 });
 
+test("accepts the exact PostgreSQL numeric(12,2) maximum and numeric(12,4)/(12,3) input bounds", () => {
+  const maximumMoney = calculateBasicCartTotals([
+    { unitPrice: "99999999.9999", quantity: "100.000", vatRate: 0 },
+  ]);
+  assert.equal(maximumMoney.valid, true);
+  if (maximumMoney.valid) {
+    assert.equal(maximumMoney.subtotalCents, 999999999999);
+    assert.equal(maximumMoney.vatCents, 0);
+    assert.equal(maximumMoney.totalCents, 999999999999);
+  }
+
+  const maximumQuantity = calculateBasicCartTotals([
+    { unitPrice: "0.0000", quantity: "999999999.999", vatRate: 0 },
+  ]);
+  assert.equal(maximumQuantity.valid, true);
+  if (maximumQuantity.valid) {
+    assert.equal(maximumQuantity.subtotalCents, 0);
+    assert.equal(maximumQuantity.totalCents, 0);
+  }
+});
+
+test("rejects unit prices and quantities above PostgreSQL numeric(12,scale) bounds", () => {
+  assert.equal(calculateBasicCartTotals([
+    { unitPrice: "100000000.0000", quantity: "1.000", vatRate: 0 },
+  ]).valid, false);
+
+  assert.equal(calculateBasicCartTotals([
+    { unitPrice: "0.0000", quantity: "1000000000.000", vatRate: 0 },
+  ]).valid, false);
+});
+
+test("rejects line net, line gross and aggregate totals above numeric(12,2)", () => {
+  const lineNetOverflow = calculateBasicCartTotals([
+    { unitPrice: "99999999.9999", quantity: "101.000", vatRate: 0 },
+  ]);
+  assert.equal(lineNetOverflow.valid, false);
+
+  const lineGrossOverflow = calculateBasicCartTotals([
+    { unitPrice: "85000000.0000", quantity: "100.000", vatRate: 18 },
+  ]);
+  assert.equal(lineGrossOverflow.valid, false);
+
+  const aggregateOverflow = calculateBasicCartTotals([
+    { unitPrice: "60000000.0000", quantity: "100.000", vatRate: 0 },
+    { unitPrice: "60000000.0000", quantity: "100.000", vatRate: 0 },
+  ]);
+  assert.equal(aggregateOverflow.valid, false);
+});
+
 test("rejects totals that cannot be represented safely in browser integer cents", () => {
   const result = calculateBasicCartTotals([
     { unitPrice: "99999999.9999", quantity: "999999999.999", vatRate: 18 },
