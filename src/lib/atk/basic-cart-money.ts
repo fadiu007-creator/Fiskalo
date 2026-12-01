@@ -23,6 +23,8 @@ export type BasicCartMoneyTotals =
 const PRICE_SCALE = 4;
 const QUANTITY_SCALE = 3;
 const PRICE_QUANTITY_TO_CENTS = BigInt(100_000);
+const MAX_NUMERIC_12_SCALED = BigInt("999999999999");
+const MAX_NUMERIC_12_2_CENTS = BigInt("999999999999");
 const MAX_SAFE_BIGINT = BigInt(Number.MAX_SAFE_INTEGER);
 
 function toScaledDecimal(value: number | string, scale: number, field: string): bigint {
@@ -42,7 +44,11 @@ function toScaledDecimal(value: number | string, scale: number, field: string): 
   const scaleFactor = BigInt(10) ** BigInt(scale);
   const whole = BigInt(match[1]);
   const fractional = BigInt((fraction + "0".repeat(scale)).slice(0, scale) || "0");
-  return whole * scaleFactor + fractional;
+  const scaled = whole * scaleFactor + fractional;
+  if (scaled > MAX_NUMERIC_12_SCALED) {
+    throw new RangeError(`${field} exceeds the PostgreSQL numeric(12,${scale}) range.`);
+  }
+  return scaled;
 }
 
 function roundPositiveRatio(numerator: bigint, denominator: bigint): bigint {
@@ -50,6 +56,12 @@ function roundPositiveRatio(numerator: bigint, denominator: bigint): bigint {
     throw new RangeError("Monetary rounding requires a non-negative numerator and positive denominator.");
   }
   return (numerator + denominator / BigInt(2)) / denominator;
+}
+
+function assertNumeric12_2(value: bigint, field: string): void {
+  if (value > MAX_NUMERIC_12_2_CENTS) {
+    throw new RangeError(`${field} exceeds the PostgreSQL numeric(12,2) range.`);
+  }
 }
 
 function toSafeNumber(value: bigint, field: string): number {
@@ -68,17 +80,23 @@ function calculateLine(line: BasicCartMoneyLine): { netCents: bigint; vatCents: 
   // PostgreSQL calculates round(price * quantity, 2) using exact numeric
   // arithmetic. Keep the same per-line rounding instead of IEEE-754 Math.round.
   const netCents = roundPositiveRatio(price * quantity, PRICE_QUANTITY_TO_CENTS);
+  assertNumeric12_2(netCents, "Line net");
+
   // The stored net is already cents. PostgreSQL then rounds net * VAT / 100
   // to cents, also using exact numeric arithmetic.
   const vatCents = roundPositiveRatio(netCents * BigInt(rate), BigInt(100));
+  assertNumeric12_2(vatCents, "Line VAT");
+
+  const grossCents = netCents + vatCents;
+  assertNumeric12_2(grossCents, "Line total");
   return { netCents, vatCents };
 }
 
 /**
  * Calculates the Basic POS cart exactly like fiskalo_basic_create_sale_with_payments:
  * round each product's net amount to cents, calculate VAT from that rounded net,
- * then sum the line values. This prevents browser floating-point drift from
- * producing a payment total that the database correctly rejects.
+ * then sum the line values. It also enforces the PostgreSQL numeric(12,4),
+ * numeric(12,3) and numeric(12,2) column bounds used by the checkout RPC.
  */
 export function calculateBasicCartTotals(lines: readonly BasicCartMoneyLine[]): BasicCartMoneyTotals {
   try {
@@ -89,6 +107,9 @@ export function calculateBasicCartTotals(lines: readonly BasicCartMoneyLine[]): 
       const amounts = calculateLine(line);
       subtotal += amounts.netCents;
       vat += amounts.vatCents;
+      assertNumeric12_2(subtotal, "Cart subtotal");
+      assertNumeric12_2(vat, "Cart VAT");
+      assertNumeric12_2(subtotal + vat, "Cart total");
     }
 
     const total = subtotal + vat;
