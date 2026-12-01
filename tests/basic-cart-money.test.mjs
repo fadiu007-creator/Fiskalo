@@ -73,6 +73,28 @@ test("rejects negative, zero-quantity, invalid-rate and non-decimal values", () 
   }
 });
 
+test("matches PostgreSQL two-stage rounding for multi-quantity line displays", () => {
+  const reducedVat = calculateBasicCartTotals([
+    { unitPrice: "1.0007", quantity: "20.000", vatRate: 8 },
+  ]);
+  assert.equal(reducedVat.valid, true);
+  if (reducedVat.valid) {
+    assert.equal(reducedVat.subtotalCents, 2001);
+    assert.equal(reducedVat.vatCents, 160);
+    assert.equal(reducedVat.totalCents, 2161);
+  }
+
+  const standardVat = calculateBasicCartTotals([
+    { unitPrice: "1.0005", quantity: "50.000", vatRate: 18 },
+  ]);
+  assert.equal(standardVat.valid, true);
+  if (standardVat.valid) {
+    assert.equal(standardVat.subtotalCents, 5003);
+    assert.equal(standardVat.vatCents, 901);
+    assert.equal(standardVat.totalCents, 5904);
+  }
+});
+
 test("rejects totals that cannot be represented safely in browser integer cents", () => {
   const result = calculateBasicCartTotals([
     { unitPrice: "99999999.9999", quantity: "999999999.999", vatRate: 18 },
