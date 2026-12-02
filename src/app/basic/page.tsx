@@ -838,20 +838,10 @@ export default function Home(){
       setMessage("Nuk ka lidhje interneti. Fiskalo ende nuk mund të krijojë shitje të reja plotësisht offline për këtë POS. Mos e finalizo pagesën në aplikacion derisa lidhja të rikthehet; përdor vetëm procedurën e autorizuar të ATK-së për ndërprerje.");
       return;
     }
-    if(operatorName.trim().length<2||operatorIdentifier.trim().length<1){setMessage("Vendos emrin dhe numrin identifikues të operatorit para lëshimit të kuponit fiskal.");return;}
     const pos=positions.find(p=>p.id===selectedPos);
     if(!pos)return;
     if(!/^[0-9]{7}$/.test(pos.unit_number??"")){setMessage("Plotëso numrin 7-shifror të njësisë ARBK për këtë POS para lëshimit të kuponit.");return;}
-    if(!pos.application_id||!pos.verification_no||pos.certificate_status!=="certificate_issued"){
-      setMessage("Ky POS nuk ka përfunduar onboarding-un ATK TEST.");return;
-    }
     const identity={businessNui:business.nui,branchId:pos.branch_id,posId:pos.pos_id,businessName:pos.verified_business_name||business.name};
-    if(!await hasMatchingPosCertificate(identity)){
-      setMessage("Ky shfletues nuk ka çelësin privat dhe certifikatën që përputhen për këtë POS. Kryej onboarding-un në këtë pajisje.");
-      return;
-    }
-    let certificatePem:string;
-    try{certificatePem=await getPosCertificatePem(identity)}catch(error){setMessage(error instanceof Error?error.message:"Certifikata e POS-it nuk u lexua.");return;}
     const checkoutIdempotencyKey=checkoutKey||crypto.randomUUID();
     setCheckoutKey(checkoutIdempotencyKey);setCheckoutAttempted(true);
     try{
@@ -864,6 +854,7 @@ export default function Home(){
     setBusy(true);setMessage("");
     let outboxKey="";
     let checkoutPaymentAllocations=paymentResult.allocations;
+    let certificatePem:string|null=null;
     try{
       const {data:existingCheckout,error:existingCheckoutError}=await supabase.from("fiskalo_basic_sales")
         .select("payment_method,payment_allocations,total")
@@ -873,11 +864,24 @@ export default function Home(){
         const storedAllocations=restoreBasicPaymentAllocations(existingCheckout);
         if(!storedAllocations)throw new Error("Shitja ekzistuese ka ndarjen e pagesës të paplotë ose të pavlefshme. Mos e ridërgo; kërko reconciliim.");
         checkoutPaymentAllocations=storedAllocations;
-      }else if(!paymentResult.valid){
-        throw new Error(paymentResult.error??"Kontrollo ndarjen e pagesës.");
+      }else{
+        if(operatorName.trim().length<2||operatorIdentifier.trim().length<1){
+          throw new Error("Vendos emrin dhe numrin identifikues të operatorit para lëshimit të kuponit fiskal.");
+        }
+        if(!paymentResult.valid)throw new Error(paymentResult.error??"Kontrollo ndarjen e pagesës.");
+        if(!pos.application_id||!pos.verification_no||pos.certificate_status!=="certificate_issued"){
+          throw new Error("Ky POS nuk ka përfunduar onboarding-un ATK TEST.");
+        }
+        if(!await hasMatchingPosCertificate(identity)){
+          throw new Error("Ky shfletues nuk ka çelësin privat dhe certifikatën që përputhen për këtë POS. Kryej onboarding-un në këtë pajisje.");
+        }
+        try{certificatePem=await getPosCertificatePem(identity);}
+        catch(error){throw new Error(error instanceof Error?error.message:"Certifikata e POS-it nuk u lexua.");}
+        const {error:operatorError}=await supabase.rpc("fiskalo_basic_set_operator_identity",{
+          p_business_id:business.id,p_operator_name:operatorName.trim(),p_operator_identifier:operatorIdentifier.trim()
+        });
+        if(operatorError)throw operatorError;
       }
-      const {error:operatorError}=await supabase.rpc("fiskalo_basic_set_operator_identity",{p_business_id:business.id,p_operator_name:operatorName.trim(),p_operator_identifier:operatorIdentifier.trim()});
-      if(operatorError)throw operatorError;
       const {data:saleId,error}=await supabase.rpc("fiskalo_basic_create_sale_with_payments",{
         p_business_id:business.id,p_pos_id:selectedPos,p_payments:checkoutPaymentAllocations.map(item=>({method:item.method,amount_cents:item.amountCents})),
         p_lines:cartLines.map(x=>({product_id:x.product.id,quantity:x.quantity})),
@@ -952,6 +956,7 @@ export default function Home(){
       // ATK's POS verification code is used for certificate issuance. The per-coupon
       // VerificationNo is the unique NUIKF and must be embedded in both signed coupons.
       const nuiKf=generateNuiKf();
+      if(!certificatePem)throw new Error("Certifikata lokale e POS-it mungon; shitja nuk mund të dërgohet në ATK TEST.");
       const coupon={
         businessId:business.nui,couponId:sale.coupon_id,dailyNumber:Number(sale.daily_number),
         branchId:pos.branch_id,location:pos.location,operatorId:operatorName.trim(),posId:pos.pos_id,
@@ -1269,7 +1274,7 @@ export default function Home(){
           </div>
           <div className="pos-reference-total"><span>Totali</span><strong>€{total.toFixed(2)}</strong></div>
           {checkoutAttempted&&<p className="notice" role="alert">Pagesa ka nisur. Mos krijo porosi të re derisa kjo shitje të zgjidhet.</p>}
-          <button type="button" className="pos-reference-done" disabled={busy||!cartLines.length||!selectedPos||!paymentResult.valid} onClick={completeSale}>{busy?"Duke ruajtur…":checkoutAttempted?"Riprovo shitjen":"Përfundo porosinë"} <span>→</span></button>
+          <button type="button" className="pos-reference-done" disabled={busy||!cartLines.length||!selectedPos||(!paymentResult.valid&&!(checkoutAttempted&&!!checkoutKey))} onClick={completeSale}>{busy?"Duke ruajtur…":checkoutAttempted?"Riprovo shitjen":"Përfundo porosinë"} <span>→</span></button>
           {cartLines.length>0&&<button type="button" className="pos-reference-clear" disabled={checkoutAttempted} onClick={()=>{setCart({});setCheckoutKey("");setCheckoutAttempted(false);setAdditionalPayments([]);}}>Pastro porosinë</button>}
           <p className="pos-security-note">Kuponi fiskal konfirmohet vetëm pas përgjigjes së pranuar nga ATK.</p>
         </div>
