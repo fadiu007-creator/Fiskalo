@@ -81,6 +81,12 @@ test("recovers an accepted server document without another ATK request", () => {
     null,
     { submissionState: "accepted", transactionId: "42" },
   ), { action: "recover_accepted", transactionId: "42" });
+  for (const state of ["queued", "cloud_queued", "needs_reconciliation"]) {
+    assert.deepEqual(decideBasicFiscalRetry(
+      { state, transactionId: null },
+      { submissionState: "accepted", transactionId: "42" },
+    ), { action: "recover_accepted", transactionId: "42" });
+  }
 });
 
 test("blocks retries when a local outbox exists but no server status is available", () => {
