@@ -24,6 +24,9 @@ while IFS= read -r migration; do
   # historical contracts against the final schema can reject intentional,
   # later SECURITY DEFINER server wrappers.
   case "$migration_name" in
+    20261202090000_fiskalo_basic_sale_fiscal_status_rpc.sql)
+      run_test "20261202090000_fiskalo_basic_sale_fiscal_status_rpc.sql"
+      ;;
     0005_fiskalo_basic_offline_receipts.sql)
       run_test "0005_fiskalo_basic_offline_receipts.sql"
       ;;
