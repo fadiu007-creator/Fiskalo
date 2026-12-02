@@ -21,10 +21,10 @@ begin
     (v_business,'Retry Test Business','100000001',v_owner),
     (v_other_business,'Other Test Business','100000002',v_other_owner);
 
-  insert into public.fiskalo_basic_members(business_id,user_id,role,operator_name) values
-    (v_business,v_owner,'owner','Test Owner'),
-    (v_business,v_cashier,'cashier','Test Cashier'),
-    (v_other_business,v_other_owner,'owner','Other Owner');
+  insert into public.fiskalo_basic_members(business_id,user_id,role,operator_name,operator_identifier) values
+    (v_business,v_owner,'owner','Test Owner','TEST-OWNER-001'),
+    (v_business,v_cashier,'cashier','Test Cashier','TEST-CASHIER-001'),
+    (v_other_business,v_other_owner,'owner','Other Owner','TEST-OTHER-001');
 
   insert into public.fiskalo_basic_pos(id,business_id,label,location,branch_id,pos_id,fiscalization_number)
   values(v_pos,v_business,'Test POS','Test address',1,1,'TEST-FISCALIZATION-CODE');
