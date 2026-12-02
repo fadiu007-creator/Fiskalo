@@ -10,6 +10,7 @@ import { encodeAtkPosCoupon, encodeAtkCitizenCoupon, encodeAtkBase64 } from "@/l
 import { verifyCloudTestPos, issueCloudTestCertificate, submitCloudTestCoupon, queueCloudTestCoupon, reserveCloudCorrection, submitCloudCorrection, queueCloudCorrection, CloudAtkError } from "@/lib/pos/cloud-atk";
 import { createCitizenQrSvg } from "@/lib/atk/citizen-qr";
 import { saveFiscalOutboxItem, listFiscalOutboxItems, updateFiscalOutboxItem, getOrStartPosConnectivityOutage, clearPosConnectivityOutage, outageRecoveryDeadline, requestServerSignedPosHeartbeat } from "@/lib/pos/browser-outbox";
+import { decideBasicFiscalRetry, restoreBasicPaymentAllocations } from "@/lib/pos/basic-checkout-recovery";
 import { getAgentToken, getLocalAgentStatus, pairLocalAgent, persistVerifiedPosHeartbeat, requestPosHeartbeatChallenge } from "@/lib/pos/local-agent";
 import { ATK_VAT_CLASSIFICATIONS, getAtkVatRate, isAtkVatCode, isValidAtkVatClassification, type AtkVatCode } from "@/lib/atk/product-tax";
 import { ATK_MEASUREMENT_UNITS, isAtkUnitCode, normalizeAtkUnitCode } from "@/lib/atk/product-units";
@@ -851,7 +852,6 @@ export default function Home(){
     }
     let certificatePem:string;
     try{certificatePem=await getPosCertificatePem(identity)}catch(error){setMessage(error instanceof Error?error.message:"Certifikata e POS-it nuk u lexua.");return;}
-    if(!paymentResult.valid){setMessage(paymentResult.error??"Kontrollo ndarjen e pagesës.");return;}
     const checkoutIdempotencyKey=checkoutKey||crypto.randomUUID();
     setCheckoutKey(checkoutIdempotencyKey);setCheckoutAttempted(true);
     try{
@@ -863,11 +863,23 @@ export default function Home(){
     }catch{}
     setBusy(true);setMessage("");
     let outboxKey="";
+    let checkoutPaymentAllocations=paymentResult.allocations;
     try{
+      const {data:existingCheckout,error:existingCheckoutError}=await supabase.from("fiskalo_basic_sales")
+        .select("payment_method,payment_allocations,total")
+        .eq("business_id",business.id).eq("checkout_idempotency_key",checkoutIdempotencyKey).maybeSingle();
+      if(existingCheckoutError)throw existingCheckoutError;
+      if(existingCheckout){
+        const storedAllocations=restoreBasicPaymentAllocations(existingCheckout);
+        if(!storedAllocations)throw new Error("Shitja ekzistuese ka ndarjen e pagesës të paplotë ose të pavlefshme. Mos e ridërgo; kërko reconciliim.");
+        checkoutPaymentAllocations=storedAllocations;
+      }else if(!paymentResult.valid){
+        throw new Error(paymentResult.error??"Kontrollo ndarjen e pagesës.");
+      }
       const {error:operatorError}=await supabase.rpc("fiskalo_basic_set_operator_identity",{p_business_id:business.id,p_operator_name:operatorName.trim(),p_operator_identifier:operatorIdentifier.trim()});
       if(operatorError)throw operatorError;
       const {data:saleId,error}=await supabase.rpc("fiskalo_basic_create_sale_with_payments",{
-        p_business_id:business.id,p_pos_id:selectedPos,p_payments:paymentResult.allocations.map(item=>({method:item.method,amount_cents:item.amountCents})),
+        p_business_id:business.id,p_pos_id:selectedPos,p_payments:checkoutPaymentAllocations.map(item=>({method:item.method,amount_cents:item.amountCents})),
         p_lines:cartLines.map(x=>({product_id:x.product.id,quantity:x.quantity})),
         p_idempotency_key:checkoutIdempotencyKey
       });
@@ -877,6 +889,58 @@ export default function Home(){
         supabase.from("fiskalo_basic_sale_items").select("*").eq("sale_id",saleId).order("id")
       ]);
       if(saleError)throw saleError;if(linesError)throw linesError;
+      const salePaymentAllocations=restoreBasicPaymentAllocations(sale);
+      if(!salePaymentAllocations)throw new Error("Ndarja e pagesës e ruajtur në shitje nuk mund të verifikohet. Dokumenti kërkon reconciliim manual.");
+      const idempotencyKey=business.nui+":"+pos.branch_id+":"+pos.pos_id+":"+sale.coupon_id;
+      outboxKey=idempotencyKey;
+      const previous=(await listFiscalOutboxItems(business.id)).find(item=>item.idempotencyKey===idempotencyKey);
+      const {data:fiscalStatusRows,error:fiscalStatusError}=await supabase.rpc("fiskalo_basic_get_sale_fiscal_status",{
+        p_business_id:business.id,p_sale_id:saleId
+      });
+      if(fiscalStatusError)throw fiscalStatusError;
+      const fiscalStatusDocuments=Array.isArray(fiscalStatusRows)?fiscalStatusRows:[];
+      if(fiscalStatusDocuments.length>1)throw new Error("U gjetën disa dokumente fiskale për të njëjtën shitje. Ridërgimi është bllokuar për reconciliim.");
+      const existingFiscalDocument=fiscalStatusDocuments[0]??null;
+      const retryDecision=decideBasicFiscalRetry(
+        previous?{state:previous.state,transactionId:previous.transactionId}:null,
+        existingFiscalDocument?{submissionState:existingFiscalDocument.submission_state,transactionId:existingFiscalDocument.atk_transaction_id}:null,
+        !!existingCheckout
+      );
+      if(retryDecision.action==="reconcile"){
+        if(previous)await updateFiscalOutboxItem(idempotencyKey,{state:"needs_reconciliation",lastError:retryDecision.reason});
+        throw new Error(retryDecision.reason);
+      }
+      if(retryDecision.action==="recover_accepted"){
+        const storedQr=typeof existingFiscalDocument?.qr_svg_base64==="string"&&existingFiscalDocument.qr_svg_base64
+          ?existingFiscalDocument.qr_svg_base64:previous?.qrSvg??null;
+        const storedNuiKf=typeof existingFiscalDocument?.nui_kf==="string"&&existingFiscalDocument.nui_kf
+          ?existingFiscalDocument.nui_kf:previous?.nuiKf??null;
+        if(!storedQr||!storedNuiKf){
+          if(previous)await updateFiscalOutboxItem(idempotencyKey,{state:"needs_reconciliation",lastError:"Accepted fiscal record is missing its persisted receipt QR or NUIKF."});
+          throw new Error("ATK ka regjistruar pranimin, por QR/NUIKF i kuponit mungon. Ridërgimi është bllokuar; kërko reconciliim.");
+        }
+        if(previous)await updateFiscalOutboxItem(idempotencyKey,{state:"accepted",transactionId:retryDecision.transactionId,lastError:null,qrSvg:storedQr});
+        const recoveredReceipt:SaleRecord={
+          ...sale,payment_allocations:salePaymentAllocations,
+          items:(lines??[]).map(line=>({description:line.description,quantity:line.quantity,unit_price:line.unit_price,line_total:line.line_total,line_net:line.line_net,line_vat:line.line_vat,vat_rate:line.vat_rate,atk_unit_code:line.atk_unit_code,atk_vat_code:line.atk_vat_code,atk_item_category_code:line.atk_item_category_code})),
+          transaction_id:retryDecision.transactionId,nui_kf:storedNuiKf,verification_no:storedNuiKf,
+          daily_number:Number(existingFiscalDocument?.daily_number??sale.daily_number??previous?.dailyNumber??0)||null,
+          submission_state:"accepted",offline_issued_at:existingFiscalDocument?.offline_issued_at??previous?.offlineIssuedAtUtc??null,
+          recovery_deadline_at:existingFiscalDocument?.recovery_deadline_at??previous?.recoveryDeadlineUtc??null,
+          qr_svg_base64:storedQr,pos_identifier:pos.unit_number+"-"+business.nui+"-"+String(pos.pos_id).padStart(2,"0"),
+          unit_number:pos.unit_number,unit_code:pos.branch_id,pos_number:pos.pos_id,unit_name:pos.label,
+          business_address:pos.location,operator_name:sale.operator_name??operatorName.trim(),
+          operator_identifier:sale.operator_identifier??null,document_type:"SHITJE",
+          is_offline:!!(existingFiscalDocument?.offline_issued_at??previous?.offlineIssuedAtUtc)
+        };
+        setReceipt(recoveredReceipt);
+        setMessage("Ky kupon ishte pranuar më parë nga ATK. U rikthye regjistri ekzistues pa ridërgim. Transaction ID: "+retryDecision.transactionId);
+        setCart({});setCheckoutKey("");setCheckoutAttempted(false);setAdditionalPayments([]);
+        sessionStorage.removeItem("fiskalo.pendingCheckout."+business.id);
+        await loadWorkspace(user!.id);
+        if(tab==="sales")await loadSales();
+        return;
+      }
       const cents=(value:number)=>Math.round(Number(value)*100);
       const grouped=new Map<string,{taxRate:string;base:number;tax:number}>();
       for(const line of lines??[]){
@@ -894,16 +958,10 @@ export default function Home(){
         applicationId:Number(pos.application_id),verificationNo:nuiKf,type:1 as const,
         unixTime:Math.floor(new Date(sale.created_at).getTime()/1000),
         items:(lines??[]).map(line=>({name:line.description,unitPriceEuro:Number(line.unit_price),unit:line.atk_unit_code,quantity:Number(line.quantity),lineTotalCents:cents(line.line_total),taxRate:line.atk_vat_code,itemType:line.atk_item_category_code})),
-        payments:paymentResult.allocations.map(item=>({type:toAtkPaymentType(item.method),amountCents:item.amountCents})),
+        payments:salePaymentAllocations.map(item=>({type:toAtkPaymentType(item.method),amountCents:item.amountCents})),
         totalCents:cents(sale.total),taxGroups,totalTaxCents:cents(sale.vat_total),
         totalNoTaxCents:cents(sale.subtotal),totalDiscountCents:0
       };
-      const idempotencyKey=business.nui+":"+pos.branch_id+":"+pos.pos_id+":"+sale.coupon_id;
-      outboxKey=idempotencyKey;
-      const previous=(await listFiscalOutboxItems(business.id)).find(item=>item.idempotencyKey===idempotencyKey);
-      if(previous&&previous.state!=="accepted"){
-        throw new Error("Ky kupon ekziston në outbox me status "+previous.state+". Mos e ridërgo; kontrollo regjistrin ATK dhe kryej reconciliimin.");
-      }
       const detailsBase64=encodeAtkBase64(encodeAtkPosCoupon(coupon));
       const signatureBase64=await signAtkBase64Payload(identity,detailsBase64);
       const citizenPayload=encodeAtkBase64(encodeAtkCitizenCoupon({
@@ -933,7 +991,7 @@ export default function Home(){
           lastError:"Shfletuesi ishte pa lidhje përpara dërgimit në ATK."
         });
         const offlineReceipt:SaleRecord={
-          ...sale,payment_allocations:paymentResult.allocations.map(item=>({method:item.method,amount_cents:item.amountCents})),
+          ...sale,payment_allocations:salePaymentAllocations,
           items:(lines??[]).map(line=>({description:line.description,quantity:line.quantity,unit_price:line.unit_price,line_total:line.line_total,line_net:line.line_net,line_vat:line.line_vat,vat_rate:line.vat_rate,atk_unit_code:line.atk_unit_code,atk_vat_code:line.atk_vat_code})),
           transaction_id:null,nui_kf:nuiKf,verification_no:nuiKf,daily_number:Number(sale.daily_number),
           submission_state:"queued",offline_issued_at:offlineIssuedAtUtc,recovery_deadline_at:offlineDeadline,
@@ -1005,7 +1063,7 @@ export default function Home(){
       }
       await updateFiscalOutboxItem(idempotencyKey,{state:"accepted",transactionId:fiscal.transactionId,lastError:null,qrSvg:fiscal.qrSvgBase64});
       const receiptRecord:SaleRecord={
-        ...sale,payment_allocations:paymentResult.allocations.map(item=>({method:item.method,amount_cents:item.amountCents})),
+        ...sale,payment_allocations:salePaymentAllocations,
         items:(lines??[]).map(line=>({description:line.description,quantity:line.quantity,unit_price:line.unit_price,line_total:line.line_total,line_net:line.line_net,line_vat:line.line_vat,vat_rate:line.vat_rate,atk_unit_code:line.atk_unit_code,atk_vat_code:line.atk_vat_code})),
         transaction_id:fiscal.transactionId,nui_kf:nuiKf,verification_no:nuiKf,daily_number:Number(sale.daily_number),
         submission_state:"accepted",offline_issued_at:null,recovery_deadline_at:null,
