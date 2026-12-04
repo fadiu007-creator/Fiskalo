@@ -4,7 +4,10 @@ import {
   type PaymentAllocation,
 } from "../atk/payment-allocation.ts";
 
-const MAX_ALLOCATION_CENTS = 9_000_000_000_000_000;
+// fiskalo_basic_sales.total and payment totals are numeric(12,2): ten
+// integral digits and two fractional digits. Keep recovery validation aligned
+// with the durable PostgreSQL contract, not merely Number.MAX_SAFE_INTEGER.
+const MAX_SALE_TOTAL_CENTS = 999_999_999_999;
 const MAX_UINT64 = BigInt("18446744073709551615");
 
 type StoredSalePaymentSnapshot = {
@@ -15,13 +18,13 @@ type StoredSalePaymentSnapshot = {
 
 function readIntegerCents(value: unknown): number | null {
   if (typeof value === "number") {
-    return Number.isSafeInteger(value) && value >= 0 && value <= MAX_ALLOCATION_CENTS
+    return Number.isSafeInteger(value) && value >= 0 && value <= MAX_SALE_TOTAL_CENTS
       ? value
       : null;
   }
-  if (typeof value !== "string" || !/^\d+$/.test(value)) return null;
+  if (typeof value !== "string" || !/^\\d+$/.test(value)) return null;
   const parsed = Number(value);
-  return Number.isSafeInteger(parsed) && parsed >= 0 && parsed <= MAX_ALLOCATION_CENTS
+  return Number.isSafeInteger(parsed) && parsed >= 0 && parsed <= MAX_SALE_TOTAL_CENTS
     ? parsed
     : null;
 }
@@ -36,7 +39,7 @@ export function restoreBasicPaymentAllocations(
 ): PaymentAllocation[] | null {
   if (!sale || (typeof sale.total !== "string" && typeof sale.total !== "number")) return null;
   const totalCents = parseEuroAmountToCents(String(sale.total));
-  if (totalCents === null) return null;
+  if (totalCents === null || totalCents > MAX_SALE_TOTAL_CENTS) return null;
 
   if (sale.payment_allocations !== null && sale.payment_allocations !== undefined) {
     if (!Array.isArray(sale.payment_allocations) ||
@@ -54,7 +57,7 @@ export function restoreBasicPaymentAllocations(
         return null;
       }
       const amountCents = readIntegerCents(record.amount_cents);
-      if (amountCents === null || sum > Number.MAX_SAFE_INTEGER - amountCents) return null;
+      if (amountCents === null || sum > MAX_SALE_TOTAL_CENTS - amountCents) return null;
       seen.add(record.method);
       sum += amountCents;
       allocations.push({ method: record.method, amountCents });
@@ -85,7 +88,7 @@ export function normalizeBasicFiscalTransactionId(value: unknown): string | null
     return null;
   }
 
-  if (!/^\d{1,20}$/.test(raw)) return null;
+  if (!/^\\d{1,20}$/.test(raw)) return null;
   try {
     const transactionId = BigInt(raw);
     if (transactionId <= BigInt(0) || transactionId > MAX_UINT64) return null;
