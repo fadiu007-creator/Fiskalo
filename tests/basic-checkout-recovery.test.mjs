@@ -123,3 +123,25 @@ test("blocks conflicting or unreadable local and server transaction identities",
     { submissionState: "accepted", transactionId: 9007199254740992 },
   ).action, "reconcile");
 });
+
+
+test("enforces the PostgreSQL numeric(12,2) sale-total ceiling during recovery", () => {
+  const maximum = "9999999999.99";
+  assert.deepEqual(restoreBasicPaymentAllocations({
+    total: maximum,
+    payment_method: "cash",
+    payment_allocations: [{ method: "cash", amount_cents: 999999999999 }],
+  }), [{ method: "cash", amountCents: 999999999999 }]);
+
+  assert.equal(restoreBasicPaymentAllocations({
+    total: "10000000000.00",
+    payment_method: "cash",
+    payment_allocations: [{ method: "cash", amount_cents: 1000000000000 }],
+  }), null);
+
+  assert.equal(restoreBasicPaymentAllocations({
+    total: maximum,
+    payment_method: "cash",
+    payment_allocations: [{ method: "cash", amount_cents: 1000000000000 }],
+  }), null);
+});
