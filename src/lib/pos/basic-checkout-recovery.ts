@@ -22,7 +22,7 @@ function readIntegerCents(value: unknown): number | null {
       ? value
       : null;
   }
-  if (typeof value !== "string" || !/^\\d+$/.test(value)) return null;
+  if (typeof value !== "string" || !/^\d+$/.test(value)) return null;
   const parsed = Number(value);
   return Number.isSafeInteger(parsed) && parsed >= 0 && parsed <= MAX_SALE_TOTAL_CENTS
     ? parsed
@@ -88,7 +88,7 @@ export function normalizeBasicFiscalTransactionId(value: unknown): string | null
     return null;
   }
 
-  if (!/^\\d{1,20}$/.test(raw)) return null;
+  if (!/^\d{1,20}$/.test(raw)) return null;
   try {
     const transactionId = BigInt(raw);
     if (transactionId <= BigInt(0) || transactionId > MAX_UINT64) return null;
