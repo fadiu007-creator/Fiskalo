@@ -34,6 +34,7 @@ The editions use separate data models (`fiskalo_*` for Full and `fiskalo_basic_*
 - Official ATK unit, VAT and item-category dropdowns; all 53 published category rows (52 unique codes, with the duplicated PM code labels combined) and a matching database category constraint.
 - Online and local-first offline checkout using the paired Windows POS Agent.
 - Mixed-tender payments: cash, card, bank transfer, voucher, cheque and cryptocurrency, with integer-cent reconciliation and idempotent online/offline writes.
+- Retry-safe fiscal checkout recovery: reuses immutable sale payment allocations, reads member-scoped server fiscal status, restores accepted receipts without a second ATK request, and preserves uint64 transaction IDs as text.
 - ATK TEST Sale submission when the POS, certificate and local Agent are correctly paired.
 - ATK coupon signing, NUIKF, QR payload and receipt generation.
 - RKS MF receipt mark, OFFLINE marking, business/operator identity, SEF identifier, daily number and transaction details.
