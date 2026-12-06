@@ -90,7 +90,7 @@ export function normalizeBasicFiscalTransactionId(value: unknown): string | null
 
   // Compare canonical decimal strings so uint64 identifiers never depend
   // on JS Number precision or runtime BigInt parsing support.
-  if (!/^\\d{1,20}$/.test(raw)) return null;
+  if (!/^\d{1,20}$/.test(raw)) return null;
   const canonical = raw.replace(/^0+/, "");
   if (!canonical) return null;
   if (
