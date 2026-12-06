@@ -8,7 +8,7 @@ import {
 // integral digits and two fractional digits. Keep recovery validation aligned
 // with the durable PostgreSQL contract, not merely Number.MAX_SAFE_INTEGER.
 const MAX_SALE_TOTAL_CENTS = 999_999_999_999;
-const MAX_UINT64 = BigInt("18446744073709551615");
+const MAX_UINT64_DECIMAL = "18446744073709551615";
 
 type StoredSalePaymentSnapshot = {
   payment_method?: unknown;
@@ -88,14 +88,17 @@ export function normalizeBasicFiscalTransactionId(value: unknown): string | null
     return null;
   }
 
-  if (!/^\d{1,20}$/.test(raw)) return null;
-  try {
-    const transactionId = BigInt(raw);
-    if (transactionId <= BigInt(0) || transactionId > MAX_UINT64) return null;
-    return transactionId.toString();
-  } catch {
-    return null;
-  }
+  // Compare canonical decimal strings so uint64 identifiers never depend
+  // on JS Number precision or runtime BigInt parsing support.
+  if (!/^\\d{1,20}$/.test(raw)) return null;
+  const canonical = raw.replace(/^0+/, "");
+  if (!canonical) return null;
+  if (
+    canonical.length > MAX_UINT64_DECIMAL.length ||
+    (canonical.length === MAX_UINT64_DECIMAL.length &&
+      canonical > MAX_UINT64_DECIMAL)
+  ) return null;
+  return canonical;
 }
 
 /**
