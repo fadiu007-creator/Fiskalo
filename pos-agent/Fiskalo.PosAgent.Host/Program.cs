@@ -304,7 +304,7 @@ app.MapPost(OfflineProvisionPath, async (OfflineReservationProvisionRequest requ
             !string.Equals(certificate.Thumbprint, installation.CertificateThumbprint, StringComparison.OrdinalIgnoreCase))
             return Results.Conflict(new { error = "certificate_key_mismatch" });
 
-        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(25) };
+        using var http = SafeHttpClientFactory.Create(TimeSpan.FromSeconds(25));
         async Task<JsonDocument> CallGet(string resource)
         {
             using var message = new HttpRequestMessage(HttpMethod.Get, new Uri(supabaseUri, "/rest/v1/" + resource));
