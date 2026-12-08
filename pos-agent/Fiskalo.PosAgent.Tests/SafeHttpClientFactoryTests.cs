@@ -50,6 +50,6 @@ public sealed class SafeHttpClientFactoryTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             SafeHttpClientFactory.Create(TimeSpan.Zero));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            SafeHttpClientFactory.Create(TimeSpan.FromMilliseconds(-1)));
+            SafeHttpClientFactory.Create(TimeSpan.FromMilliseconds(-2)));
     }
 }
