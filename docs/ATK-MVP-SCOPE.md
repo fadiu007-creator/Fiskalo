@@ -4,7 +4,7 @@
 
 Deliver a complete, small-business Kosovo fiscalization workspace with a secure Windows POS runtime, online and local-first offline checkout, ATK TEST onboarding, signed coupons, receipts, sales records and the legally required outage evidence workflow.
 
-The Basic MVP is the smaller product edition, not a POS-only demo. The Full application UI is not yet integrated into `main`; see the repository README for that separate release gate.
+The Basic MVP is the smaller product edition, not a POS-only demo. The Full application is restored on `main` as a separate selectable edition under `/app`; its data model and release gates remain separate from Basic. See the repository README and `docs/FULL-APP-RESTORE.md` for the route and schema boundaries.
 
 ## Included in current source
 
@@ -30,7 +30,7 @@ The Basic MVP is the smaller product edition, not a POS-only demo. The Full appl
 - Subscription plans, billing and product limits.
 - ARBK registry lookup.
 - Android signing/queue runtime and multi-client parity.
-- Full application UI and a selectable Full/Basic launcher on `main`.
+- Full-edition clean-install schema baseline and complete reproducible migration history; the Full UI and edition selector are already present on `main`.
 - Server-signed connectivity heartbeat/time anchor for independent outage-start evidence.
 - Formal ATK provider/software certification and production authorization.
 
@@ -79,6 +79,12 @@ The live project also passed temporary transaction-scoped integration checks for
 All temporary test businesses, sales and incidents were rolled back. No test business records were retained.
 
 The repository's numbered migrations do not all share the timestamp/version identifiers in the live Supabase ledger. A clean database replay and authenticated cross-tenant RLS suite are still required before a fresh installation can be considered reproducible.
+
+## Repository integration status (11 December 2026)
+
+The `main` branch is behind several reviewed implementation candidates. Open pull requests are not part of the deployed/main application until they are reviewed and merged through the repository's normal process. In particular, the Basic owner reports, POS payment-enum alignment, Article 44 authority-export controls, legacy fiscal-write revocation, checkout rounding, HTTP outcome safety and checkout recovery work are still tracked in separate open PRs. PR #59 is the consolidated checkout-recovery candidate; do not integrate the overlapping PR #58 independently. Passing CI on a PR branch is evidence for that branch only, not evidence that `main` or a production deployment contains the change.
+
+The GitHub repository API does not expose a local working-tree state. No local checkout status is asserted by this document.
 
 ## Remaining acceptance sequence
 
