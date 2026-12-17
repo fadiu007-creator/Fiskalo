@@ -4,7 +4,7 @@
 
 Deliver a complete, small-business Kosovo fiscalization workspace with a secure Windows POS runtime, online and local-first offline checkout, ATK TEST onboarding, signed coupons, receipts, sales records and the legally required outage evidence workflow.
 
-The Basic MVP is the smaller product edition, not a POS-only demo. The Full application UI is not yet integrated into `main`; see the repository README for that separate release gate.
+The Basic MVP is the smaller product edition, not a POS-only demo. The Full application UI is integrated into `main` as a separate authenticated edition under `/app`; Basic remains available at `/` and `/basic`. The editions use separate data models and navigation links. This does not imply that Full has a reproducible clean-install schema baseline or production fiscalization.
 
 ## Included in current source
 
@@ -30,8 +30,8 @@ The Basic MVP is the smaller product edition, not a POS-only demo. The Full appl
 - Subscription plans, billing and product limits.
 - ARBK registry lookup.
 - Android signing/queue runtime and multi-client parity.
-- Full application UI and a selectable Full/Basic launcher on `main`.
-- Server-signed connectivity heartbeat/time anchor for independent outage-start evidence.
+- Full application's historical schema baseline and clean-install migration replay. The Full UI is already selectable under `/app`; Basic remains at `/` and `/basic`.
+- Real ATK TEST evidence for offline issuance/recovery and official QR verification. Server-signed heartbeat infrastructure is present, but independent legal outage classification and real-world acceptance still require validation.
 - Formal ATK provider/software certification and production authorization.
 
 ## 2026 ATK legal and technical cross-check
