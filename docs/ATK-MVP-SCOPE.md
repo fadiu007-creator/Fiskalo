@@ -31,7 +31,7 @@ The Basic MVP is the smaller product edition, not a POS-only demo. The Full appl
 - ARBK registry lookup.
 - Android signing/queue runtime and multi-client parity.
 - Full-edition clean-install schema baseline and complete reproducible migration history; the Full UI and edition selector are already present on `main`.
-- Server-signed connectivity heartbeat/time anchor for independent outage-start evidence.
+- Server-signed POS heartbeat evidence is merged on `main` (commit `35f5fa9448ba1cf20f4fe7734939e893caa5ec33`). The implementation pins the P-256 public key across browser, server and Windows Agent; live Cloudflare deployment and authenticated heartbeat/evidence verification remain unverified. A heartbeat gap alone does not prove an ISP outage or an Article 44-qualifying cause.
 - Formal ATK provider/software certification and production authorization.
 
 ## 2026 ATK legal and technical cross-check
@@ -80,11 +80,9 @@ All temporary test businesses, sales and incidents were rolled back. No test bus
 
 The repository's numbered migrations do not all share the timestamp/version identifiers in the live Supabase ledger. A clean database replay and authenticated cross-tenant RLS suite are still required before a fresh installation can be considered reproducible.
 
-## Repository integration status (11 December 2026)
+## Repository integration status (21 December 2026)
 
-The `main` branch is behind several reviewed implementation candidates. Open pull requests are not part of the deployed/main application until they are reviewed and merged through the repository's normal process. In particular, the Basic owner reports, POS payment-enum alignment, Article 44 authority-export controls, legacy fiscal-write revocation, checkout rounding, HTTP outcome safety and checkout recovery work are still tracked in separate open PRs. PR #59 is the consolidated checkout-recovery candidate; do not integrate the overlapping PR #58 independently. Passing CI on a PR branch is evidence for that branch only, not evidence that `main` or a production deployment contains the change.
-
-The GitHub repository API does not expose a local working-tree state. No local checkout status is asserted by this document.
+The latest `main` commit inspected is `994b71f59d07a7a66ee9068b5935512a68a6e330` (21 November 2026). The repository was pushed again on 17 December 2026, but that push was to a feature branch; it does not advance `main`. Nine pull requests are open, including payment/security integration (#61), scope reconciliation (#60), HTTP outcome safety (#55), checkout recovery (#59), owner reports (#49) and Article 44 authority-export controls (#54). Their CI results apply to their own commits and must not be treated as a combined release build. The repository API does not expose a local working-tree state, so no clean/dirty status is asserted here. No deployment is claimed from the GitHub repository metadata.
 
 ## Remaining acceptance sequence
 
