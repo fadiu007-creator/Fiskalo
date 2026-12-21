@@ -4,7 +4,7 @@
 
 Deliver a complete, small-business Kosovo fiscalization workspace with a secure Windows POS runtime, online and local-first offline checkout, ATK TEST onboarding, signed coupons, receipts, sales records and the legally required outage evidence workflow.
 
-The Basic MVP is the smaller product edition, not a POS-only demo. The Full application UI is not yet integrated into `main`; see the repository README for that separate release gate.
+The Basic MVP is the smaller product edition, not a POS-only demo. The Full application is restored on `main` as a separate selectable edition under `/app`; its data model and release gates remain separate from Basic. See the repository README and `docs/FULL-APP-RESTORE.md` for the route and schema boundaries.
 
 ## Included in current source
 
@@ -30,8 +30,8 @@ The Basic MVP is the smaller product edition, not a POS-only demo. The Full appl
 - Subscription plans, billing and product limits.
 - ARBK registry lookup.
 - Android signing/queue runtime and multi-client parity.
-- Full application UI and a selectable Full/Basic launcher on `main`.
-- Server-signed connectivity heartbeat/time anchor for independent outage-start evidence.
+- Full-edition clean-install schema baseline and complete reproducible migration history; the Full UI and edition selector are already present on `main`.
+- Server-signed POS heartbeat evidence is merged on `main` (commit `35f5fa9448ba1cf20f4fe7734939e893caa5ec33`). The implementation pins the P-256 public key across browser, server and Windows Agent; live Cloudflare deployment and authenticated heartbeat/evidence verification remain unverified. A heartbeat gap alone does not prove an ISP outage or an Article 44-qualifying cause.
 - Formal ATK provider/software certification and production authorization.
 
 ## 2026 ATK legal and technical cross-check
@@ -79,6 +79,10 @@ The live project also passed temporary transaction-scoped integration checks for
 All temporary test businesses, sales and incidents were rolled back. No test business records were retained.
 
 The repository's numbered migrations do not all share the timestamp/version identifiers in the live Supabase ledger. A clean database replay and authenticated cross-tenant RLS suite are still required before a fresh installation can be considered reproducible.
+
+## Repository integration status (21 December 2026)
+
+The latest `main` commit inspected is `994b71f59d07a7a66ee9068b5935512a68a6e330` (21 November 2026). The repository was pushed again on 17 December 2026, but that push was to a feature branch; it does not advance `main`. Nine pull requests are open, including payment/security integration (#61), scope reconciliation (#60), HTTP outcome safety (#55), checkout recovery (#59), owner reports (#49) and Article 44 authority-export controls (#54). Their CI results apply to their own commits and must not be treated as a combined release build. The repository API does not expose a local working-tree state, so no clean/dirty status is asserted here. No deployment is claimed from the GitHub repository metadata.
 
 ## Remaining acceptance sequence
 
