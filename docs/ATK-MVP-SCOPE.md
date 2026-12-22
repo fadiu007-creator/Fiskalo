@@ -84,6 +84,21 @@ The repository's numbered migrations do not all share the timestamp/version iden
 
 The latest `main` commit inspected is `994b71f59d07a7a66ee9068b5935512a68a6e330` (21 November 2026). The repository was pushed again on 17 December 2026, but that push was to a feature branch; it does not advance `main`. Nine pull requests are open, including payment/security integration (#61), scope reconciliation (#60), HTTP outcome safety (#55), checkout recovery (#59), owner reports (#49) and Article 44 authority-export controls (#54). Their CI results apply to their own commits and must not be treated as a combined release build. The repository API does not expose a local working-tree state, so no clean/dirty status is asserted here. No deployment is claimed from the GitHub repository metadata.
 
+## CI evidence refresh (22 December 2026)
+
+GitHub Actions now reports successful pull-request CI for the following open candidates, each on its own head commit:
+
+| PR | Head commit | Workflow run | Result |
+|---|---|---:|---|
+| #49 owner-only reports | `f1b7ceb6222dc0a76036878d1283eeeb64ab1ae9` | [45001916686](https://github.com/fadiu007-creator/Fiskalo/actions/runs/45001916686) | Success |
+| #54 Article 44 controls | `b8d19af9eb573ecd5082b8098fdf1abfff4b1e76` | [46127626813](https://github.com/fadiu007-creator/Fiskalo/actions/runs/46127626813) | Success |
+| #55 ATK HTTP outcome safety | `344de87cf54a500984b7fc8186659988871098e2` | [48023236672](https://github.com/fadiu007-creator/Fiskalo/actions/runs/48023236672), [48023236675](https://github.com/fadiu007-creator/Fiskalo/actions/runs/48023236675) | Success |
+| #59 checkout recovery and money bounds | `b2e20e641addf2e60b04fe01e65eec01e419f262` | [47628705592](https://github.com/fadiu007-creator/Fiskalo/actions/runs/47628705592) | Success |
+| #60 scope reconciliation | `9eef4cae475197b4329d7cadaf9ffae341402b88` | [50756977773](https://github.com/fadiu007-creator/Fiskalo/actions/runs/50756977773) | Success |
+| #61 payment/security integration | `093de0ffa5179b259e6fb16946d560417ea851f8` | [50006309862](https://github.com/fadiu007-creator/Fiskalo/actions/runs/50006309862) | Success |
+
+These are separate PR-head CI results. They do not establish that the changes pass together, are merged into `main`, are deployed, or have been accepted by ATK. The repository still has nine open pull requests at this inspection. The latest `main` commit remains `994b71f59d07a7a66ee9068b5935512a68a6e330`; no main-branch advance or production deployment is inferred from feature-branch workflow runs.
+
 ## Remaining acceptance sequence
 
 1. Register a real ATK TEST taxpayer/application/POS and use ATK-issued TEST certificates.
