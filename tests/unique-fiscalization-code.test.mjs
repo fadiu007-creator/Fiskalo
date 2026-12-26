@@ -21,3 +21,12 @@ test("rejects control characters and unreasonable input length", () => {
   assert.throws(() => normalizeUniqueFiscalizationCode("ABC\nDEF"), /karaktere të pavlefshme/);
   assert.throws(() => normalizeUniqueFiscalizationCode("A".repeat(129)), /shumë i gjatë/);
 });
+
+test("rejects non-string values from untrusted JSON without leaking TypeErrors", () => {
+  for (const value of [null, undefined, 0, 123, false, {}, []]) {
+    assert.throws(
+      () => normalizeUniqueFiscalizationCode(value),
+      /i detyrueshëm/,
+    );
+  }
+});
