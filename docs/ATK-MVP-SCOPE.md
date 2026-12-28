@@ -4,7 +4,7 @@
 
 Deliver a complete, small-business Kosovo fiscalization workspace with a secure Windows POS runtime, online and local-first offline checkout, ATK TEST onboarding, signed coupons, receipts, sales records and the legally required outage evidence workflow.
 
-The Basic MVP is the smaller product edition, not a POS-only demo. The Full application UI is not yet integrated into `main`; see the repository README for that separate release gate.
+The Basic MVP is the smaller product edition, not a POS-only demo. The Full application is restored on `main` as a separate selectable edition under `/app`; its data model and release gates remain separate from Basic. See the repository README and `docs/FULL-APP-RESTORE.md` for the route and schema boundaries.
 
 ## Included in current source
 
@@ -30,13 +30,15 @@ The Basic MVP is the smaller product edition, not a POS-only demo. The Full appl
 - Subscription plans, billing and product limits.
 - ARBK registry lookup.
 - Android signing/queue runtime and multi-client parity.
-- Full application UI and a selectable Full/Basic launcher on `main`.
-- Server-signed connectivity heartbeat/time anchor for independent outage-start evidence.
+- Full-edition clean-install schema baseline and complete reproducible migration history; the Full UI and edition selector are already present on `main`.
+- Server-signed POS heartbeat evidence is merged on `main` (commit `35f5fa9448ba1cf20f4fe7734939e893caa5ec33`). The implementation pins the P-256 public key across browser, server and Windows Agent; live Cloudflare deployment and authenticated heartbeat/evidence verification remain unverified. A heartbeat gap alone does not prove an ISP outage or an Article 44-qualifying cause.
 - Formal ATK provider/software certification and production authorization.
 
 ## 2026 ATK legal and technical cross-check
 
 Baseline: ATK's current specific technical/functional requirements (29 May 2026), the 2026 administrative instruction, the ATK EDI/SEF onboarding guidance and the official `fiskalizimi/pos-csharp` sample.
+
+**Taxpayer onboarding prerequisite (ATK EDI notice, published 2026):** the taxpayer must obtain a Unique Fiscalization Code through EDI's `Fiscalization → Request for Fiscalization` service before using EFS. This taxpayer code is distinct from the developer's UIN/FN and the unique EFS/software registration code required under Article 35. Keep these identifiers separate in configuration and audit records; never substitute a developer/software code for the taxpayer's code or synthesize an ATK-issued value. Production issuance must remain disabled until the taxpayer code, provider/developer authorization, certified software registration, assigned EFS code and required certificate/POS onboarding have all been verified against ATK-issued records. The public ATK notice describes the EDI request service and the taxpayer-code prerequisite: https://www.atk-ks.org/en/notice-to-taxpayers-new-version-of-the-edi-electronic-system-published/.
 
 | Requirement | Current implementation evidence | Remaining acceptance |
 |---|---|---|
@@ -79,6 +81,16 @@ The live project also passed temporary transaction-scoped integration checks for
 All temporary test businesses, sales and incidents were rolled back. No test business records were retained.
 
 The repository's numbered migrations do not all share the timestamp/version identifiers in the live Supabase ledger. A clean database replay and authenticated cross-tenant RLS suite are still required before a fresh installation can be considered reproducible.
+
+## Repository integration status (28 December 2026)
+
+The latest inspected `main` commit remains `994b71f59d07a7a66ee9068b5935512a68a6e330` (21 November 2026). The default branch has not advanced. The repository currently has eleven open pull requests (#49, #53–#62, excluding #50–#52); the issue search returned no standalone open issues. The latest branch listing includes the Basic candidate branches through `agent/2026-12-26-validate-untrusted-fiscalization-code`. GitHub's repository API does not expose a developer's local working-tree state; no clean/dirty status is asserted. No production deployment is inferred from repository metadata.
+
+PR #62 (`994b590f5129392d1790bee48db67b740e52a163`) adds non-string JSON rejection at the taxpayer Unique Fiscalization Code validation boundary and regression tests. Its pull-request CI run [51920210492](https://github.com/fadiu007-creator/Fiskalo/actions/runs/51920210492) completed successfully on 28 December 2026. The workflow passed disposable PostgreSQL migration replay and SQL permission contracts, Deno checks/tests/lint, TypeScript, product/offline/heartbeat/payment/full-ATK tests, ESLint, Next.js production build, Windows POS Agent tests and Release build, and Cloudflare OpenNext build. This is CI evidence for PR #62's head only; it does not mean the PR is merged or deployed.
+
+PR #60 contains the correction that Full is already restored on `main` as a separately selectable edition under `/app`. Its remaining schema/migration reproducibility gate is separate from the Basic MVP. PR #61's payment snapshot and fiscal-writer hardening, PR #59's checkout recovery and monetary bounds, PR #55's ATK HTTP outcome safety, PR #54's Article 44 authority controls and PR #49's owner-only reports remain separate candidate branches. Their individual CI results must not be treated as a combined release build. PR #58 is an earlier overlapping retry/recovery branch; PR #59 describes the consolidated superset and must be reviewed as such rather than integrating both independently.
+
+The latest `main` push workflow returned for commit `994b71f59d07a7a66ee9068b5935512a68a6e330` is run [44895404600](https://github.com/fadiu007-creator/Fiskalo/actions/runs/44895404600), completed successfully. The CI workflow builds the Cloudflare Worker but contains no deployment step. No live Cloudflare deployment or production smoke test is verified by that build.
 
 ## Remaining acceptance sequence
 
