@@ -82,24 +82,15 @@ All temporary test businesses, sales and incidents were rolled back. No test bus
 
 The repository's numbered migrations do not all share the timestamp/version identifiers in the live Supabase ledger. A clean database replay and authenticated cross-tenant RLS suite are still required before a fresh installation can be considered reproducible.
 
-## Repository integration status (21 December 2026)
+## Repository integration status (28 December 2026)
 
-The latest `main` commit inspected is `994b71f59d07a7a66ee9068b5935512a68a6e330` (21 November 2026). The repository was pushed again on 17 December 2026, but that push was to a feature branch; it does not advance `main`. Nine pull requests are open, including payment/security integration (#61), scope reconciliation (#60), HTTP outcome safety (#55), checkout recovery (#59), owner reports (#49) and Article 44 authority-export controls (#54). Their CI results apply to their own commits and must not be treated as a combined release build. The repository API does not expose a local working-tree state, so no clean/dirty status is asserted here. No deployment is claimed from the GitHub repository metadata.
+The latest inspected `main` commit remains `994b71f59d07a7a66ee9068b5935512a68a6e330` (21 November 2026). The default branch has not advanced. The repository currently has eleven open pull requests (#49, #53–#62, excluding #50–#52); the issue search returned no standalone open issues. The latest branch listing includes the Basic candidate branches through `agent/2026-12-26-validate-untrusted-fiscalization-code`. GitHub's repository API does not expose a developer's local working-tree state; no clean/dirty status is asserted. No production deployment is inferred from repository metadata.
 
-## CI evidence refresh (22 December 2026)
+PR #62 (`994b590f5129392d1790bee48db67b740e52a163`) adds non-string JSON rejection at the taxpayer Unique Fiscalization Code validation boundary and regression tests. Its pull-request CI run [51920210492](https://github.com/fadiu007-creator/Fiskalo/actions/runs/51920210492) completed successfully on 28 December 2026. The workflow passed disposable PostgreSQL migration replay and SQL permission contracts, Deno checks/tests/lint, TypeScript, product/offline/heartbeat/payment/full-ATK tests, ESLint, Next.js production build, Windows POS Agent tests and Release build, and Cloudflare OpenNext build. This is CI evidence for PR #62's head only; it does not mean the PR is merged or deployed.
 
-GitHub Actions now reports successful pull-request CI for the following open candidates, each on its own head commit:
+PR #60 contains the correction that Full is already restored on `main` as a separately selectable edition under `/app`. Its remaining schema/migration reproducibility gate is separate from the Basic MVP. PR #61's payment snapshot and fiscal-writer hardening, PR #59's checkout recovery and monetary bounds, PR #55's ATK HTTP outcome safety, PR #54's Article 44 authority controls and PR #49's owner-only reports remain separate candidate branches. Their individual CI results must not be treated as a combined release build. PR #58 is an earlier overlapping retry/recovery branch; PR #59 describes the consolidated superset and must be reviewed as such rather than integrating both independently.
 
-| PR | Head commit | Workflow run | Result |
-|---|---|---:|---|
-| #49 owner-only reports | `f1b7ceb6222dc0a76036878d1283eeeb64ab1ae9` | [45001916686](https://github.com/fadiu007-creator/Fiskalo/actions/runs/45001916686) | Success |
-| #54 Article 44 controls | `b8d19af9eb573ecd5082b8098fdf1abfff4b1e76` | [46127626813](https://github.com/fadiu007-creator/Fiskalo/actions/runs/46127626813) | Success |
-| #55 ATK HTTP outcome safety | `344de87cf54a500984b7fc8186659988871098e2` | [48023236672](https://github.com/fadiu007-creator/Fiskalo/actions/runs/48023236672), [48023236675](https://github.com/fadiu007-creator/Fiskalo/actions/runs/48023236675) | Success |
-| #59 checkout recovery and money bounds | `b2e20e641addf2e60b04fe01e65eec01e419f262` | [47628705592](https://github.com/fadiu007-creator/Fiskalo/actions/runs/47628705592) | Success |
-| #60 scope reconciliation | `9eef4cae475197b4329d7cadaf9ffae341402b88` | [50756977773](https://github.com/fadiu007-creator/Fiskalo/actions/runs/50756977773) | Success |
-| #61 payment/security integration | `093de0ffa5179b259e6fb16946d560417ea851f8` | [50006309862](https://github.com/fadiu007-creator/Fiskalo/actions/runs/50006309862) | Success |
-
-These are separate PR-head CI results. They do not establish that the changes pass together, are merged into `main`, are deployed, or have been accepted by ATK. The repository still has nine open pull requests at this inspection. The latest `main` commit remains `994b71f59d07a7a66ee9068b5935512a68a6e330`; no main-branch advance or production deployment is inferred from feature-branch workflow runs.
+The latest `main` push workflow returned for commit `994b71f59d07a7a66ee9068b5935512a68a6e330` is run [44895404600](https://github.com/fadiu007-creator/Fiskalo/actions/runs/44895404600), completed successfully. The CI workflow builds the Cloudflare Worker but contains no deployment step. No live Cloudflare deployment or production smoke test is verified by that build.
 
 ## Remaining acceptance sequence
 
