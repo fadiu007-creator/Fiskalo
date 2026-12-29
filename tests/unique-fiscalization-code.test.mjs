@@ -21,3 +21,51 @@ test("rejects control characters and unreasonable input length", () => {
   assert.throws(() => normalizeUniqueFiscalizationCode("ABC\nDEF"), /karaktere të pavlefshme/);
   assert.throws(() => normalizeUniqueFiscalizationCode("A".repeat(129)), /shumë i gjatë/);
 });
+
+test("rejects non-string values from untrusted JSON without leaking TypeErrors", () => {
+  const values = [
+    null,
+    undefined,
+    0,
+    123,
+    false,
+    1n,
+    Symbol("fiscalization-code"),
+    {},
+    [],
+    new String("ATK-ISSUED-IDENTIFIER"),
+    () => "ATK-ISSUED-IDENTIFIER",
+    Object.create(null),
+  ];
+
+  for (const value of values) {
+    assert.throws(
+      () => normalizeUniqueFiscalizationCode(value),
+      /i detyrueshëm/,
+    );
+  }
+});
+
+test("does not coerce untrusted objects or invoke attacker-controlled conversion hooks", () => {
+  let conversionInvoked = false;
+  const value = {
+    toString() {
+      conversionInvoked = true;
+      throw new Error("must not be invoked");
+    },
+    valueOf() {
+      conversionInvoked = true;
+      throw new Error("must not be invoked");
+    },
+    [Symbol.toPrimitive]() {
+      conversionInvoked = true;
+      throw new Error("must not be invoked");
+    },
+  };
+
+  assert.throws(
+    () => normalizeUniqueFiscalizationCode(value),
+    /i detyrueshëm/,
+  );
+  assert.equal(conversionInvoked, false);
+});
